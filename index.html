@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Moringa export from Indonesia</title>
+<style>
+:root{--bg:#f1f4ea;--ink:#1c2a16;--leaf:#3d6b21;--on:#fff;--card:#fff;--line:#c5cfb8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#141a10;--ink:#e8eedf;--leaf:#9bcb6c;--on:#14200c;--card:#1e2718;--line:#3b4a31;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:1rem/1.6 system-ui,sans-serif}
+main,nav{max-width:62rem;margin:auto;padding:1rem}
+nav{display:flex;gap:1rem;flex-wrap:wrap}nav strong{margin-right:auto}
+a{color:inherit}
+h1{font-size:clamp(2.2rem,7vw,4rem);line-height:1.05;margin:2rem 0 1rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:1rem}
+article,form{background:var(--card);border:1px solid var(--line);border-radius:.5rem;padding:1rem}
+form{display:grid;gap:.75rem;max-width:32rem}
+label{display:grid}
+input,select,textarea,button{font:inherit;padding:.55rem;border:1px solid var(--line);border-radius:.3rem;background:var(--card);color:var(--ink)}
+button{background:var(--leaf);color:var(--on);cursor:pointer}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:.5rem;text-align:left;vertical-align:top}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<nav><strong class="brand"></strong><a href="#catalog">Products</a><a href="#inquiry">Request a quote</a><a href="#dashboard">Dashboard (demo)</a></nav>
+<main id="site">
+<h1>Moringa from Indonesia, for your market</h1>
+<p>Moringa leaf products for importers, distributors and private-label buyers.</p>
+<h2 id="catalog">Products</h2>
+<div class="grid" id="products"></div>
+<h2 id="inquiry">Request a quote</h2>
+<form id="form">
+<label>Name <input name="name" required></label>
+<label>Company <input name="company"></label>
+<label>Email <input name="email" type="email" required></label>
+<label>Country <input name="country" required></label>
+<label>Product <select name="product" id="select"></select></label>
+<label>Quantity (kg) <input name="qty" type="number" min="1" required></label>
+<label>Message <textarea name="message" rows="3"></textarea></label>
+<button>Send request</button>
+<p id="msg" role="status"></p>
+</form>
+<p><small>Portfolio demo: requests are saved only in this browser and are not sent to the seller.</small></p>
+</main>
+<main id="dash" hidden>
+<h1>Buyer dashboard</h1>
+<p id="summary"></p>
+<p><button id="csv">Download CSV</button></p>
+<div class="scroll"><table><thead><tr><th>Date</th><th>Buyer</th><th>Country</th><th>Request</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+</main>
+<script>
+// Ganti nama brand dan daftar produk di sini
+const BRAND = "Your Brand";
+const PRODUCTS = [
+  ["Moringa leaf powder", "Dried and milled leaves in bulk or retail packs."],
+  ["Dried moringa leaves (sample item)", "Whole dried leaves for tea blends."],
+  ["Moringa tea bags (sample item)", "Private-label packaging on request."]
+];
+const STATUS = ["New", "Contacted", "Quoted", "Won", "Lost"];
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => "&#" + c.charCodeAt(0) + ";");
+let buyers = [];
+try { buyers = JSON.parse(localStorage.getItem("buyers")) || []; } catch (e) {}
+const save = () => { try { localStorage.setItem("buyers", JSON.stringify(buyers)); return true; } catch (e) { return false; } };
+
+document.querySelector(".brand").textContent = BRAND;
+$("products").innerHTML = PRODUCTS.map(([n, d]) => `<article><h3>${esc(n)}</h3><p>${esc(d)}</p><a href="#inquiry" data-p="${esc(n)}">Ask for a quote</a></article>`).join("");
+$("select").innerHTML = PRODUCTS.map(([n]) => `<option>${esc(n)}</option>`).join("");
+$("products").onclick = e => { if (e.target.dataset.p) $("select").value = e.target.dataset.p; };
+
+$("form").onsubmit = e => {
+  e.preventDefault();
+  buyers.push({ ...Object.fromEntries(new FormData(e.target)), date: new Date().toISOString().slice(0, 10), status: "New" });
+  $("msg").textContent = save() ? "Request saved in this demo." : "Saved for this visit only.";
+  e.target.reset();
+};
+
+function render() {
+  const dash = location.hash === "#dashboard";
+  $("dash").hidden = !dash;
+  $("site").hidden = dash;
+  $("summary").textContent = `${buyers.length} request(s), ${buyers.filter(b => b.status === "New").length} new`;
+  $("rows").innerHTML = buyers.map((b, i) => `<tr><td>${esc(b.date)}</td><td>${esc(b.name)}<br>${esc(b.company)}<br>${esc(b.email)}</td><td>${esc(b.country)}</td><td>${esc(b.product)}, ${esc(b.qty)} kg<br>${esc(b.message)}</td><td><select data-i="${i}" aria-label="Status">${STATUS.map(s => `<option${s === b.status ? " selected" : ""}>${s}</option>`).join("")}</select></td></tr>`).join("") || '<tr><td colspan="5">No requests yet. Submit the quote form to see one here.</td></tr>';
+}
+$("rows").onchange = e => { buyers[e.target.dataset.i].status = e.target.value; save(); render(); };
+$("csv").onclick = () => {
+  const keys = ["date", "name", "company", "email", "country", "product", "qty", "message", "status"];
+  const cell = v => { v = String(v ?? ""); if (/^[=+\-@]/.test(v)) v = "'" + v; return `"${v.replace(/"/g, '""')}"`; };
+  const text = [keys, ...buyers.map(b => keys.map(k => b[k]))].map(r => r.map(cell).join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/csv" }));
+  a.download = "buyers.csv";
+  a.click();
+};
+addEventListener("hashchange", render);
+render();
+</script>
+</body>
+</html>
